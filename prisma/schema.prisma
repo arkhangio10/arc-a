@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EncounterStatus {
+  draft
+  submitted
+  analyzed
+  payment_required
+  finalized
+  validated
+  failed
+}
+
+enum ClaimStatus {
+  draft
+  payment_required
+  ready_for_finalization
+  finalized
+  validation_pending
+  validated
+  rejected
+  failed
+}
+
+enum ClaimPaymentStatus {
+  pending
+  payment_required
+  paid
+  failed
+}
+
+enum ClaimValidationStatus {
+  pending
+  approved
+  rejected
+  needs_review
+}
+
+enum ClaimOnchainStatus {
+  pending
+  recorded
+  failed
+}
+
+enum PaymentRecordStatus {
+  pending
+  payment_required
+  paid
+  failed
+  refunded
+}
+
+enum CodeType {
+  CPT
+  ICD10
+}
+
+enum ValidationEventStatus {
+  pending
+  approved
+  rejected
+  needs_review
+}
+
+model Provider {
+  providerId        String   @id @map("provider_id")
+  name              String
+  organizationName  String   @map("organization_name")
+  specialty         String
+  walletAddress     String   @map("wallet_address")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  encounters Encounter[]
+}
+
+model Facility {
+  facilityId       String   @id @map("facility_id")
+  name             String
+  location         String
+  organizationType String   @map("organization_type")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  encounters Encounter[]
+}
+
+model Encounter {
+  encounterId    String          @id @default(cuid()) @map("encounter_id")
+  providerId     String          @map("provider_id")
+  facilityId     String          @map("facility_id")
+  patientHash    String          @map("patient_hash")
+  visitType      String          @map("visit_type")
+  specialty      String
+  encounterNote  String          @map("encounter_note")
+  attachmentsJson Json          @default("[]") @map("attachments_json")
+  status         EncounterStatus @default(draft)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  provider Provider @relation(fields: [providerId], references: [providerId])
+  facility Facility @relation(fields: [facilityId], references: [facilityId])
+  claim    Claim?
+
+  @@index([providerId])
+  @@index([status])
+}
+
+model AgentProfile {
+  agentId               String   @id @map("agent_id")
+  name                  String
+  role                  String
+  specialty             String
+  metadataJson          Json     @default("{}") @map("metadata_json")
+  totalJobs             Int      @default(0) @map("total_jobs")
+  successfulValidations Int      @default(0) @map("successful_validations")
+  reputationScore       Int      @default(0) @map("reputation_score")
+  lastUpdated           DateTime @default(now()) @map("last_updated")
+
+  claimsAsCoder Claim[]               @relation("CoderAgent")
+  reputation    AgentReputationEvent[]
+}
+
+model Claim {
+  claimId             String                 @id @default(cuid()) @map("claim_id")
+  encounterId         String                 @unique @map("encounter_id")
+  coderAgentId        String                 @map("coder_agent_id")
+  status              ClaimStatus            @default(draft)
+  denialRiskScore     Float                  @map("denial_risk_score")
+  denialRiskLabel     String                 @map("denial_risk_label")
+  estimatedChargeUsd  Decimal                @map("estimated_charge_usd") @db.Decimal(12, 2)
+  requiresPayment     Boolean                @default(true) @map("requires_payment")
+  paymentStatus       ClaimPaymentStatus     @default(pending) @map("payment_status")
+  validationStatus    ClaimValidationStatus  @default(pending) @map("validation_status")
+  onchainStatus       ClaimOnchainStatus     @default(pending) @map("onchain_status")
+  txHash              String?                @map("tx_hash")
+  claimPacketJson     Json?                  @map("claim_packet_json")
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+
+  encounter   Encounter            @relation(fields: [encounterId], references: [encounterId], onDelete: Cascade)
+  coderAgent  AgentProfile         @relation("CoderAgent", fields: [coderAgentId], references: [agentId])
+  codeCandidates ClaimCodeCandidate[]
+  payments    PaymentRecord[]
+  validations ValidationEvent[]
+  reputationEvents AgentReputationEvent[]
+
+  @@index([status])
+  @@index([coderAgentId])
+}
+
+model ClaimCodeCandidate {
+  id           String   @id @default(cuid())
+  claimId      String   @map("claim_id")
+  codeType     CodeType @map("code_type")
+  code         String
+  description  String
+  confidence   Float
+  justification String
+  rank         Int
+
+  claim Claim @relation(fields: [claimId], references: [claimId], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+model PaymentRecord {
+  paymentId                 String               @id @default(cuid()) @map("payment_id")
+  claimId                   String               @map("claim_id")
+  providerName              String               @map("provider_name")
+  providerPaymentReference  String               @map("provider_payment_reference")
+  amountUsd                 Decimal              @map("amount_usd") @db.Decimal(12, 2)
+  amountAsset               String?              @map("amount_asset")
+  assetSymbol               String?              @map("asset_symbol")
+  network                   String?
+  status                    PaymentRecordStatus  @default(pending)
+  rawRequestJson            Json?                @map("raw_request_json")
+  rawResponseJson           Json?                @map("raw_response_json")
+  createdAt                 DateTime             @default(now()) @map("created_at")
+  updatedAt                 DateTime             @updatedAt @map("updated_at")
+
+  claim Claim @relation(fields: [claimId], references: [claimId], onDelete: Cascade)
+
+  @@index([claimId])
+  @@index([status])
+}
+
+model ValidationEvent {
+  validationEventId String                @id @default(cuid()) @map("validation_event_id")
+  claimId           String                @map("claim_id")
+  validatorId       String                @map("validator_id")
+  validationStatus  ValidationEventStatus @map("validation_status")
+  validationScore   Float?                @map("validation_score")
+  comments          String?
+  txHash            String?               @map("tx_hash")
+  createdAt         DateTime              @default(now()) @map("created_at")
+
+  claim Claim @relation(fields: [claimId], references: [claimId], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+model AgentReputationEvent {
+  reputationEventId String   @id @default(cuid()) @map("reputation_event_id")
+  agentId           String   @map("agent_id")
+  claimId           String   @map("claim_id")
+  source            String
+  delta             Int
+  reason            String
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  agent AgentProfile @relation(fields: [agentId], references: [agentId])
+  claim Claim        @relation(fields: [claimId], references: [claimId], onDelete: Cascade)
+
+  @@index([agentId])
+  @@index([claimId])
+}
+
+model AuditLog {
+  auditLogId String   @id @default(cuid()) @map("audit_log_id")
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  eventName  String   @map("event_name")
+  payloadJson Json    @map("payload_json")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

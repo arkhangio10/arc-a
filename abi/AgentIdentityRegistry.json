@@ -1,0 +1,21 @@
+[
+  {
+    "type": "function",
+    "name": "getAgent",
+    "inputs": [{ "name": "agentId", "type": "bytes32" }],
+    "outputs": [{ "name": "", "type": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getAgentRecord",
+    "inputs": [{ "name": "agentId", "type": "bytes32" }],
+    "outputs": [
+      { "name": "agentAddress", "type": "address" },
+      { "name": "metadataURI", "type": "string" },
+      { "name": "updatedAt", "type": "uint256" },
+      { "name": "exists", "type": "bool" }
+    ],
+    "stateMutability": "view"
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "type": "function",
+    "name": "recordValidation",
+    "inputs": [
+      { "name": "claimId", "type": "bytes32" },
+      { "name": "validator", "type": "address" },
+      { "name": "score", "type": "uint256" },
+      { "name": "approved", "type": "bool" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  }
+]

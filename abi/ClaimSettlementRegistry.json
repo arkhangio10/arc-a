@@ -1,0 +1,12 @@
+[
+  {
+    "type": "function",
+    "name": "recordClaimFinalized",
+    "inputs": [
+      { "name": "claimId", "type": "bytes32" },
+      { "name": "payloadHash", "type": "bytes32" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  }
+]

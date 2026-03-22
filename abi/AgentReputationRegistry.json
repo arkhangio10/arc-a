@@ -1,0 +1,13 @@
+[
+  {
+    "type": "function",
+    "name": "recordReputationDelta",
+    "inputs": [
+      { "name": "agentId", "type": "bytes32" },
+      { "name": "delta", "type": "int256" },
+      { "name": "claimId", "type": "bytes32" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  }
+]
